@@ -1,6 +1,21 @@
 """Central configuration. Every value can be overridden with an environment variable."""
 from dataclasses import dataclass, field
+from pathlib import Path
 import os
+
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_env(path: str | Path | None = None) -> bool:
+    """Load KEY=VALUE pairs from a .env file into os.environ.
+
+    Defaults to the .env in the project root, so it works from any working directory.
+    override=False: a variable already set in the real environment (shell, CI, Docker) wins,
+    so .env only fills in what is missing. Returns True if the file was found and had values.
+    """
+    return load_dotenv(path or PROJECT_ROOT / ".env", override=False)
 
 
 def _env(name: str, default):

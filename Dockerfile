@@ -1,7 +1,7 @@
 FROM python:3.11-slim
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir numpy scikit-learn rank_bm25 beautifulsoup4 pypdf pydantic fastapi uvicorn requests anthropic openai
+RUN pip install --no-cache-dir numpy scikit-learn rank_bm25 beautifulsoup4 pypdf pydantic fastapi uvicorn requests python-dotenv anthropic openai
 COPY . .
 EXPOSE 8000
 # Build the index at startup if needed, then serve the API.

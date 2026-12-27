@@ -23,18 +23,27 @@ question -> PII redaction -> hybrid search (RRF) -> retrieval guardrail -> LLM (
 ```
 
 ## Quick start
-```bash
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+Commands are for Windows PowerShell, run from the project root.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env      # add your ANTHROPIC_API_KEY (or Azure settings), then load it in your shell
+Copy-Item .env.example .env                             # then open .env and set ANTHROPIC_API_KEY (or the Azure settings)
 
 python scripts/fetch_docs.py data/urls.txt             # download the public pages into data/raw
 python -m scripts.build_index                           # chunk, embed, build the hybrid index
 python -m scripts.ask "What are common asthma triggers?"
 uvicorn api:app --reload                                # then POST http://localhost:8000/ask
-pytest -q                                               # offline tests, no API key needed
+python -m pytest -q                                     # offline tests, no API key needed
 ```
-No API key yet? Set `RAG_LLM=offline` to run the whole pipeline with a deterministic stand-in model.
+`.env` is loaded automatically at startup (via `python-dotenv`), so there is no step to export keys by hand.
+A variable already set in your shell wins over `.env`, e.g. `$env:RAG_TOP_K = "8"` for the current session.
+Never commit `.env`; it is listed in `.gitignore`.
+
+If PowerShell refuses to run `Activate.ps1` ("running scripts is disabled"), allow local scripts for your user once:
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+No API key yet? Set `RAG_LLM=offline` in `.env` to run the whole pipeline with a deterministic stand-in model.
 
 ## Evaluation
 1. Read your documents and write **30 to 50 questions** in `data/eval/golden.jsonl`
