@@ -1,0 +1,5 @@
+// Write 30 to 50 questions yourself after reading the documents. Remove these comment lines.
+// relevant_sources = the file names in data/raw that contain the answer.
+// Include about 5 questions the documents cannot answer, with "answerable": false.
+{"id": "q1", "question": "<a question answered by one of your documents>", "relevant_sources": ["<file name>.html"], "reference_answer": "<short correct answer>", "answerable": true}
+{"id": "q2", "question": "<a question your documents do NOT answer>", "relevant_sources": [], "answerable": false}

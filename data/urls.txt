@@ -1,0 +1,6 @@
+# Public CDC pages (U.S. government works). Add more pages on the topics you want to cover.
+https://www.cdc.gov/flu/about/index.html
+https://www.cdc.gov/diabetes/about/index.html
+https://www.cdc.gov/high-blood-pressure/about/index.html
+https://www.cdc.gov/asthma/about/index.html
+https://www.cdc.gov/heart-disease/about/index.html
