@@ -19,8 +19,10 @@ def main(url_file: str, out_dir: str = "data/raw") -> None:
         except requests.RequestException as exc:
             print(f"skipped {url}: {exc}")
             continue
-        with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
-            f.write(resp.text)
+        # Save the raw bytes. resp.text would guess ISO-8859-1 when the server sends no charset
+        # (CDC does), turning "Español" into "EspaÃ±ol" before we ever wrote it to disk.
+        with open(os.path.join(out_dir, name), "wb") as f:
+            f.write(resp.content)
         print(f"saved {name}")
         time.sleep(1)  # be polite to the server
 
