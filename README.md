@@ -51,6 +51,34 @@ No API key yet? Set `RAG_LLM=offline` in `.env` to run the whole pipeline with a
 2. Run `python -m scripts.run_eval data/eval/golden.jsonl --judge`.
 3. Reports are saved to `reports/` as JSON and Markdown, including the questions that need attention.
 
+### Writing the golden questions
+**How the golden set was made:** it was AI-drafted (by Claude) from the pages in `data/raw`, with a verbatim
+`evidence` quote from the source page for every answerable question, and then human-reviewed before use. The draft
+lives in `data/eval/golden_draft.jsonl`; only questions a human has checked against the pages are moved into
+`data/eval/golden.jsonl`. Because an AI wrote the questions and an AI answers them, review them with the sources open
+and rewrite any that are too easy or too close to the page wording.
+
+Reviewed by Kinshuk Singh: 10 of 40 questions spot-checked against the live CDC pages (all correct), 3 edited or replaced after review; every evidence quote is verified automatically by verify_evidence.
+
+Run `python -m scripts.verify_evidence data/eval/golden_draft.jsonl` (or `golden.jsonl`) after any edit. It checks
+that every evidence quote appears in its source file and in the indexed text, that each question's type matches its
+sources, and that no question copies six or more consecutive words from a page. Paraphrase instead of copying page
+sentences, or retrieval will look better than it is. Use four types, one JSON object per line:
+
+| Type | `relevant_sources` | `answerable` | What it tests |
+|---|---|---|---|
+| (a) Answerable from one document | that one file | `true` | Basic retrieval (hit rate, MRR) and citation precision |
+| (b) Needs two documents | both files | `true` | Whether retrieval finds every needed source (recall@k below 1 means one was missed) |
+| (c) Partly answerable | the file(s) covering the part that *is* answered | `true` | Whether the answer sticks to the documents and admits the gap instead of inventing the rest |
+| (d) Unanswerable: on-topic or off-topic | `[]` | `false` | Abstention. On-topic ones (e.g. a medication dose when the pages never give one) are only stopped by the model's own "I don't know"; off-topic ones are stopped by the similarity threshold |
+
+Notes:
+- For (c), write `reference_answer` for the covered part only. The harness has no "partial" flag: it scores these as
+  answerable, so an abstention on one counts as a false abstention. Judge them by reading the answers, not only the rate.
+- Keep (d) to a real minority, about 5 of 30 to 50, and include both on-topic and off-topic kinds.
+- Check each question against the page itself: the answer, or the lack of one, must be visible in the source file.
+- Run `python -m scripts.run_eval data/eval/golden.jsonl --judge` only once the file has your questions in it.
+
 ### Experiments to run (and record in your results table)
 | Experiment | How |
 |---|---|
