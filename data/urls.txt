@@ -4,3 +4,19 @@ https://www.cdc.gov/diabetes/about/index.html
 https://www.cdc.gov/high-blood-pressure/about/index.html
 https://www.cdc.gov/asthma/about/index.html
 https://www.cdc.gov/heart-disease/about/index.html
+# Added: each URL was checked to return HTTP 200. Obesity, arthritis and cancer use the CDC paths that exist.
+https://www.cdc.gov/stroke/about/index.html
+https://www.cdc.gov/copd/about/index.html
+https://www.cdc.gov/kidney-disease/about/index.html
+https://www.cdc.gov/obesity/php/about/index.html
+https://www.cdc.gov/arthritis/basics/index.html
+https://www.cdc.gov/cancer/index.html
+https://www.cdc.gov/breast-cancer/about/index.html
+https://www.cdc.gov/lung-cancer/about/index.html
+https://www.cdc.gov/colorectal-cancer/about/index.html
+https://www.cdc.gov/alzheimers-dementia/about/index.html
+https://www.cdc.gov/epilepsy/about/index.html
+https://www.cdc.gov/cholesterol/about/index.html
+https://www.cdc.gov/chronic-disease/about/index.html
+https://www.cdc.gov/sickle-cell/about/index.html
+https://www.cdc.gov/lupus/about/index.html
