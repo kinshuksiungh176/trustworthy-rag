@@ -1,0 +1,15 @@
+# Lean dependency set for CI: everything the offline tests import, without the heavy optional
+# providers (anthropic, openai, sentence-transformers, chromadb). Keep in step with requirements.txt.
+numpy>=1.26
+scikit-learn>=1.4
+rank_bm25>=0.2.2
+beautifulsoup4>=4.12
+pypdf>=4.0
+pydantic>=2.6
+fastapi>=0.110
+uvicorn>=0.29
+requests>=2.31
+python-dotenv>=1.0
+# Dev
+pytest>=8.0
+httpx>=0.27
