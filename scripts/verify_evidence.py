@@ -1,7 +1,7 @@
 """Check a golden-set file: structure, that every evidence quote really appears in its source page,
 and that questions are paraphrased rather than copied from the pages.
 
-Usage: python -m scripts.verify_evidence data/eval/golden_draft.jsonl
+Usage: python -m scripts.verify_evidence data/eval/golden.jsonl
 """
 import json
 import os
