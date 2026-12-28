@@ -175,7 +175,11 @@ def test_max_retries_caps_the_number_of_llm_calls(pipeline, max_retries):
     assert len(llm.prompts) == max_retries + 1
 
 
-@pytest.mark.parametrize("answer", ["I don't know.", "  i DON'T KNOW based on these passages."])
+@pytest.mark.parametrize("answer", [
+    "I don't know.",
+    "  i DON'T KNOW based on these passages.",
+    "I don\u2019t know.",                      # curly apostrophe
+])
 def test_model_saying_i_dont_know_is_an_abstention_not_a_retry(pipeline, answer):
     llm = ScriptedLLM(reply(answer, [], "low"))
     pipeline.llm = llm

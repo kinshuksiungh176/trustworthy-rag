@@ -117,7 +117,8 @@ class RAGPipeline:
                 continue
             # Output guardrail: every citation must point to a passage we actually retrieved.
             valid = [n for n in parsed.citations if 1 <= n <= len(hits)]
-            is_idk = parsed.answer.strip().lower().startswith("i don't know")
+            # Models sometimes write a typographic apostrophe (don’t), so normalise it before comparing.
+            is_idk = parsed.answer.strip().lower().replace("\u2019", "'").startswith("i don't know")
             if not valid and not is_idk:
                 last_error = "answer had no valid citations"
                 result.retries = attempt + 1
