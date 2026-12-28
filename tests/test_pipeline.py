@@ -166,6 +166,20 @@ def test_abstains_after_retries_are_exhausted(pipeline, bad_reply):
     assert res.abstain_reason.startswith("no valid answer after retries")
 
 
+def test_retries_counts_retries_actually_made(pipeline):
+    first_try = ScriptedLLM(reply("Vaccination.", [1]))
+    pipeline.llm = first_try
+    assert pipeline.ask(FLU_QUESTION).retries == 0              # worked first time: no retries
+
+    one_retry = ScriptedLLM("not json at all", reply("Vaccination.", [1]))
+    pipeline.llm = one_retry
+    assert pipeline.ask(FLU_QUESTION).retries == 1
+
+    pipeline.cfg.max_retries = 2
+    pipeline.llm = ScriptedLLM("not json at all")
+    assert pipeline.ask(FLU_QUESTION).retries == 2              # 3 calls in total = original + 2 retries
+
+
 @pytest.mark.parametrize("max_retries", [0, 1, 3])
 def test_max_retries_caps_the_number_of_llm_calls(pipeline, max_retries):
     pipeline.cfg.max_retries = max_retries

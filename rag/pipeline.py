@@ -105,7 +105,8 @@ class RAGPipeline:
         prompt = self._build_prompt(question, hits)
         last_error = ""
         for attempt in range(self.cfg.max_retries + 1):
-            user = prompt if not last_error else prompt + f"\n\nYour last reply was invalid ({last_error}). Return only valid JSON."
+            result.retries = attempt                     # attempt 0 is the original call; later ones are retries
+            user =prompt if not last_error else prompt + f"\n\nYour last reply was invalid ({last_error}). Return only valid JSON."
             raw, usage = self.llm.generate(SYSTEM_PROMPT, user)
             for k, v in (usage or {}).items():
                 result.usage[k] = result.usage.get(k, 0) + v
@@ -113,7 +114,6 @@ class RAGPipeline:
                 parsed = AnswerSchema(**_extract_json(raw))
             except (ValueError, ValidationError, json.JSONDecodeError) as exc:
                 last_error = type(exc).__name__
-                result.retries = attempt + 1
                 continue
             # Output guardrail: every citation must point to a passage we actually retrieved.
             valid = [n for n in parsed.citations if 1 <= n <= len(hits)]
@@ -121,7 +121,6 @@ class RAGPipeline:
             is_idk = parsed.answer.strip().lower().replace("\u2019", "'").startswith("i don't know")
             if not valid and not is_idk:
                 last_error = "answer had no valid citations"
-                result.retries = attempt + 1
                 continue
             result.answer = parsed.answer.strip()
             result.confidence = parsed.confidence
