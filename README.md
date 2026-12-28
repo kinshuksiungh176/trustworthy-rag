@@ -54,11 +54,14 @@ No API key yet? Set `RAG_LLM=offline` in `.env` to run the whole pipeline with a
 ### Experiments to run (and record in your results table)
 | Experiment | How |
 |---|---|
-| Embeddings: TF-IDF vs sentence-transformers vs Azure | `RAG_EMBEDDER=sentence python -m scripts.build_index` then re-run eval |
-| Retrieval depth | `RAG_TOP_K=3` vs `5` vs `8` |
-| Abstention threshold | `RAG_MIN_SCORE=0.10` vs `0.15` vs `0.25` (trade-off: false vs correct abstention) |
-| Chunk size | `RAG_CHUNK_SIZE=500` vs `800` vs `1200` (rebuild the index) |
-| Generator: Claude vs Azure OpenAI | `RAG_LLM=azure` |
+| Embeddings: TF-IDF vs sentence-transformers vs Azure | `$env:RAG_EMBEDDER = "sentence"; python -m scripts.build_index` then re-run eval |
+| Retrieval depth | `$env:RAG_TOP_K = "3"` vs `"5"` vs `"8"` |
+| Abstention threshold | `$env:RAG_MIN_SCORE = "0.10"` vs `"0.15"` vs `"0.25"` (trade-off: false vs correct abstention) |
+| Chunk size | `$env:RAG_CHUNK_SIZE = "500"` vs `"800"` vs `"1200"` (rebuild the index with `python -m scripts.build_index`) |
+| Generator: Claude vs Azure OpenAI | `$env:RAG_LLM = "azure"` |
+
+`$env:NAME = "value"` lasts for the current PowerShell session and beats `.env`. Reset one with
+`Remove-Item Env:RAG_TOP_K` (or open a new terminal) before the next experiment so settings don't carry over.
 
 ## Results
 _Fill this in with your own runs. Never publish numbers you did not measure._
