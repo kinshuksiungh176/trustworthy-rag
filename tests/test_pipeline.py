@@ -1,37 +1,29 @@
-"""Offline tests: no API keys or downloads needed. The documents below are tiny test fixtures."""
+"""Offline tests: no API keys or downloads needed. The tiny corpus and the `pipeline` fixture are in conftest.py."""
 import json
 
 import pytest
 
-from rag.config import Config
-from rag.embed import TfidfEmbedder
 from rag.evaluate import evaluate, retrieval_metrics
-from rag.ingest import load_corpus, split_text
-from rag.llm import OfflineLLM
-from rag.pipeline import RAGPipeline, redact_pii
-from rag.store import HybridIndex
+from rag.ingest import split_text
+from rag.pipeline import redact_pii
 
-DOCS = {
-    "flu.txt": "Influenza basics\nInfluenza is a contagious respiratory illness caused by influenza viruses. "
-               "Annual vaccination is the best way to reduce the risk of flu.",
-    "asthma.txt": "Asthma basics\nAsthma is a chronic lung disease. Common triggers include tobacco smoke, "
-                  "dust mites, and outdoor air pollution.",
-    "bp.txt": "Blood pressure basics\nHigh blood pressure often has no warning signs. Measuring blood pressure "
-              "regularly is the only way to know if it is high.",
-}
+FLU_QUESTION = "How can I reduce my risk of flu?"
 
 
-@pytest.fixture()
-def pipeline(tmp_path):
-    for name, text in DOCS.items():
-        (tmp_path / name).write_text(text)
-    chunks = load_corpus(str(tmp_path), size=300, overlap=50)
-    index = HybridIndex(TfidfEmbedder())
-    index.build(chunks)
-    cfg = Config()
-    cfg.trace_file = str(tmp_path / "traces.jsonl")
-    cfg.min_retrieval_score = 0.05
-    return RAGPipeline(index, OfflineLLM(), cfg)
+class ScriptedLLM:
+    """Test double: returns the scripted replies in order (the last one repeats) and records every prompt."""
+
+    def __init__(self, *replies):
+        self.replies = replies
+        self.prompts = []
+
+    def generate(self, system, user):
+        self.prompts.append(user)
+        return self.replies[min(len(self.prompts), len(self.replies)) - 1], {}
+
+
+def reply(answer, citations, confidence="high"):
+    return json.dumps({"answer": answer, "citations": citations, "confidence": confidence})
 
 
 def test_split_text_respects_size():
@@ -119,3 +111,75 @@ def test_evaluate_runs(pipeline):
     report = evaluate(pipeline, golden)
     assert report["summary"]["hit_rate@k"] == 1.0
     assert report["summary"]["correct_abstention_rate"] == 1.0
+
+
+# ---------- retrieval and output guardrails ----------
+
+def test_low_similarity_abstains_without_calling_the_llm(pipeline):
+    llm = ScriptedLLM(reply("Anything.", [1]))
+    pipeline.llm = llm
+    res = pipeline.ask("Who won the football world cup?")
+    assert res.abstained and res.abstain_reason.startswith("low retrieval similarity")
+    assert llm.prompts == []                                    # refused before spending a model call
+
+
+@pytest.mark.parametrize("citations", [[99], [0], [-1], []])
+def test_answer_without_a_valid_citation_is_rejected(pipeline, citations):
+    llm = ScriptedLLM(reply("Flu is harmless.", citations))
+    pipeline.llm = llm
+    res = pipeline.ask(FLU_QUESTION)
+    assert res.abstained and res.citations == []
+    assert res.answer == "I don't know."                       # the rejected text never reaches the user
+    assert "no valid citations" in res.abstain_reason
+    assert len(llm.prompts) == pipeline.cfg.max_retries + 1
+
+
+def test_invalid_citation_triggers_a_retry_and_the_error_is_fed_back(pipeline):
+    llm = ScriptedLLM(reply("Vaccination.", [99]), reply("Vaccination.", [1]))
+    pipeline.llm = llm
+    res = pipeline.ask(FLU_QUESTION)
+    assert not res.abstained and res.retries == 1
+    assert [c["n"] for c in res.citations] == [1]
+    assert "answer had no valid citations" not in llm.prompts[0]
+    assert "answer had no valid citations" in llm.prompts[1]
+
+
+def test_out_of_range_citations_are_dropped_when_another_one_is_valid(pipeline):
+    pipeline.llm = ScriptedLLM(reply("Vaccination.", [1, 99]))
+    res = pipeline.ask(FLU_QUESTION)
+    assert not res.abstained
+    assert [c["n"] for c in res.citations] == [1]
+
+
+@pytest.mark.parametrize("bad_reply", [
+    "not json at all",
+    json.dumps({"citations": [1]}),                              # valid JSON, "answer" is missing
+    json.dumps({"answer": "Vaccination.", "citations": "one"}),  # "citations" has the wrong type
+])
+def test_abstains_after_retries_are_exhausted(pipeline, bad_reply):
+    llm = ScriptedLLM(bad_reply)
+    pipeline.llm = llm
+    res = pipeline.ask(FLU_QUESTION)
+    assert len(llm.prompts) == pipeline.cfg.max_retries + 1     # first try plus the retries, then stop
+    assert res.abstained and res.citations == []
+    assert res.answer == "I don't know."
+    assert res.abstain_reason.startswith("no valid answer after retries")
+
+
+@pytest.mark.parametrize("max_retries", [0, 1, 3])
+def test_max_retries_caps_the_number_of_llm_calls(pipeline, max_retries):
+    pipeline.cfg.max_retries = max_retries
+    llm = ScriptedLLM("not json at all")
+    pipeline.llm = llm
+    pipeline.ask(FLU_QUESTION)
+    assert len(llm.prompts) == max_retries + 1
+
+
+@pytest.mark.parametrize("answer", ["I don't know.", "  i DON'T KNOW based on these passages."])
+def test_model_saying_i_dont_know_is_an_abstention_not_a_retry(pipeline, answer):
+    llm = ScriptedLLM(reply(answer, [], "low"))
+    pipeline.llm = llm
+    res = pipeline.ask(FLU_QUESTION)
+    assert res.abstained and res.citations == []
+    assert res.abstain_reason == "model said the context does not contain the answer"
+    assert res.retries == 0 and len(llm.prompts) == 1          # a valid refusal is not retried
