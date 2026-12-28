@@ -54,13 +54,12 @@ No API key yet? Set `RAG_LLM=offline` in `.env` to run the whole pipeline with a
 ### Writing the golden questions
 **How the golden set was made:** it was AI-drafted (by Claude) from the pages in `data/raw`, with a verbatim
 `evidence` quote from the source page for every answerable question, and then human-reviewed before use. The draft
-lives in `data/eval/golden_draft.jsonl`; only questions a human has checked against the pages are moved into
-`data/eval/golden.jsonl`. Because an AI wrote the questions and an AI answers them, review them with the sources open
-and rewrite any that are too easy or too close to the page wording.
+was reviewed and promoted to `data/eval/golden.jsonl`. Because an AI wrote the questions and an AI answers them,
+review them with the sources open and rewrite any that are too easy or too close to the page wording.
 
 Reviewed by Kinshuk Singh: 10 of 40 questions spot-checked against the live CDC pages (all correct), 3 edited or replaced after review; every evidence quote is verified automatically by verify_evidence.
 
-Run `python -m scripts.verify_evidence data/eval/golden_draft.jsonl` (or `golden.jsonl`) after any edit. It checks
+Run `python -m scripts.verify_evidence data/eval/golden.jsonl` after any edit. It checks
 that every evidence quote appears in its source file and in the indexed text, that each question's type matches its
 sources, and that no question copies six or more consecutive words from a page. Paraphrase instead of copying page
 sentences, or retrieval will look better than it is. Use four types, one JSON object per line:
@@ -96,8 +95,14 @@ _Fill this in with your own runs. Never publish numbers you did not measure._
 
 | Configuration | Hit@k | Recall@k | MRR | Citation precision | Faithfulness | Correct abstention | p95 latency |
 |---|---|---|---|---|---|---|---|
-| tfidf + claude, k=5 | | | | | | | |
+| tfidf + claude, k=5 | 1.0 | 1.0 | 0.938 | 0.982 | 0.964 | 1.0 | 2395 ms |
 | sentence + claude, k=5 | | | | | | | |
+
+First row: `python -m scripts.run_eval data/eval/golden.jsonl --judge` on the 40-question golden set, with `RAG_MIN_SCORE=0.15`
+(report: `reports/eval_tfidf_anthropic_k5.md`). Read it together with the other numbers from that run: the **false
+abstention rate was 0.2** (7 of 35 answerable questions refused) and p50 latency was 1402 ms. Retrieval metrics cover
+the 35 answerable questions; the faithfulness judge is the same Claude model and scored the 28 answers that were not
+abstentions. This is a single run: Anthropic calls use the API's default temperature, so a re-run can differ slightly.
 
 ## Limitations and next steps
 - The golden set is small and written by one person; results are directional.
