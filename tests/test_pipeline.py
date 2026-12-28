@@ -61,6 +61,38 @@ def test_pii_is_redacted():
     assert "123-45-6789" not in text and "[SSN]" in text and "[EMAIL]" in text and "[PHONE]" in text
 
 
+def test_order_id_is_not_redacted_as_a_phone_number():
+    assert redact_pii("order 1234567890 shipped") == "order 1234567890 shipped"
+
+
+@pytest.mark.parametrize("phone", [
+    "617-555-0100", "617.555.0100", "617 555 0100", "(617) 555-0100", "(617)555-0100",
+    "+1 617 555 0100", "1-617-555-0100", "+16175550100",
+])
+def test_real_phone_formats_are_fully_redacted(phone):
+    assert redact_pii(f"call {phone} today") == "call [PHONE] today"   # no stray "(" or "+" left behind
+
+
+def test_phone_with_extension_is_redacted():
+    assert redact_pii("call 617-555-0100x12") == "call [PHONE]x12"
+
+
+@pytest.mark.parametrize("text", [
+    "tracking 123456789012",      # 12 plain digits
+    "claim 123,456,7890",         # commas are not phone separators
+    "ids 123*456*7890",
+    "code 617-555-01001",         # one digit too many
+    "dose 120/80 mmHg",
+])
+def test_other_digit_strings_are_not_redacted(text):
+    assert redact_pii(text) == text
+
+
+def test_bare_ten_digit_number_is_a_known_unredacted_case():
+    """Trade-off: without separators or +1 we cannot tell a phone number from an order ID."""
+    assert redact_pii("my number is 6175550100") == "my number is 6175550100"
+
+
 def test_retry_on_invalid_json(pipeline):
     class FlakyLLM:
         calls = 0

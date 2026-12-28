@@ -19,10 +19,27 @@ Rules:
 4. Respond with a single JSON object and nothing else, in this format:
 {"answer": "<concise answer>", "citations": [<passage numbers>], "confidence": "high" | "medium" | "low"}"""
 
+# US phone numbers. A number must have separators, parentheses or an explicit +1, so a plain
+# digit run such as an order or tracking ID (1234567890) is NOT mistaken for a phone number.
+_PHONE = re.compile(
+    r"""
+    (?<!\w)                                # not in the middle of a word or number
+    (?:
+        \+1\d{10}                          # +16175550100: explicit country code, no separators
+      |
+        (?:\+?1[\s.-])?                    # optional country code, must be followed by a separator
+        (?:\(\d{3}\)[\s.-]?|\d{3}[\s.-])   # area code: (617) or 617-
+        \d{3}[\s.-]\d{4}                   # exchange + line: 555-0100
+    )
+    (?!\d)                                 # not followed by more digits
+    """,
+    re.VERBOSE,
+)
+
 _PII = [
     (re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[SSN]"),
     (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b"), "[EMAIL]"),
-    (re.compile(r"\b(?:\+?1[ -]?)?\(?\d{3}\)?[ -.]?\d{3}[ -.]?\d{4}\b"), "[PHONE]"),
+    (_PHONE, "[PHONE]"),
 ]
 
 
