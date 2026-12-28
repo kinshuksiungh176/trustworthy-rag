@@ -1,5 +1,28 @@
 # Trustworthy RAG: cited answers, guardrails and evaluation
 
+## Summary
+A question-answering system over public CDC health pages. It retrieves with dense vectors plus BM25, answers in JSON
+with citations to the passages it used, and **refuses instead of guessing** when the sources don't support an answer.
+Guardrails cover low retrieval similarity, invalid citations, malformed output and PII, and every change is measured
+with a reproducible evaluation script.
+
+**Headline result** (40-question evaluation set: 35 answerable, 5 not; LLM judge is the same Claude model):
+moving from the baseline (tf-idf embeddings, similarity cutoff 0.15) to sentence embeddings with a 0.30 cutoff cut
+**false refusals from 20% to 0%**, with **100% correct refusals** and **97% faithfulness**. The cutoff was tuned on
+the same 40 questions, so treat these numbers as optimistic; each is a single run (details in [Results](#results)).
+
+**Run it** (Windows PowerShell, details in [Quick start](#quick-start)):
+```powershell
+python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt
+Copy-Item .env.example .env            # add your ANTHROPIC_API_KEY, or set RAG_LLM=offline
+python scripts/fetch_docs.py data/urls.txt; python -m scripts.build_index
+python -m scripts.ask "What are the two major types of stroke?"
+python -m pytest -q                    # offline tests, no API key needed
+```
+
+Educational project, licensed under the MIT License. Answers summarize public sources and are not medical advice.
+
+## Overview
 A retrieval-augmented generation (RAG) system that answers questions from a document collection
 **with citations**, **refuses when the sources don't support an answer**, and is **measured with a
 reproducible evaluation suite**. The default corpus is public CDC health guidance, but any folder of
