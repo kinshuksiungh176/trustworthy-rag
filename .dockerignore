@@ -1,0 +1,13 @@
+# Keep secrets and local-only files out of the image (the Dockerfile does COPY . .)
+.env
+.venv
+.git
+
+# Built or generated locally; the container builds its own index and traces
+data/index
+data/traces.jsonl
+
+# Caches
+**/__pycache__
+**/*.pyc
+.pytest_cache
