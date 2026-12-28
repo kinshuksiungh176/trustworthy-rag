@@ -69,7 +69,7 @@ sentences, or retrieval will look better than it is. Use four types, one JSON ob
 | (a) Answerable from one document | that one file | `true` | Basic retrieval (hit rate, MRR) and citation precision |
 | (b) Needs two documents | both files | `true` | Whether retrieval finds every needed source (recall@k below 1 means one was missed) |
 | (c) Partly answerable | the file(s) covering the part that *is* answered | `true` | Whether the answer sticks to the documents and admits the gap instead of inventing the rest |
-| (d) Unanswerable: on-topic or off-topic | `[]` | `false` | Abstention. On-topic ones (e.g. a medication dose when the pages never give one) are only stopped by the model's own "I don't know"; off-topic ones are stopped by the similarity threshold |
+| (d) Unanswerable: on-topic or off-topic | `[]` | `false` | Abstention. Either guardrail can stop them. In the baseline run (min score 0.15) the similarity threshold stopped most of the on-topic ones (e.g. a medication dose, because words like "hydroxychloroquine" are absent from the pages) and all the off-topic ones; only d02 was stopped by the model's own "I don't know" |
 
 Notes:
 - For (c), write `reference_answer` for the covered part only. The harness has no "partial" flag: it scores these as
@@ -93,16 +93,38 @@ Notes:
 ## Results
 _Fill this in with your own runs. Never publish numbers you did not measure._
 
-| Configuration | Hit@k | Recall@k | MRR | Citation precision | Faithfulness | Correct abstention | p95 latency |
-|---|---|---|---|---|---|---|---|
-| tfidf + claude, k=5 | 1.0 | 1.0 | 0.938 | 0.982 | 0.964 | 1.0 | 2395 ms |
-| sentence + claude, k=5 | | | | | | | |
+**Selection rule (fixed before running the sweep):** Best configuration = lowest false abstention rate, subject to correct abstention = 1.0 and faithfulness >= 0.95.
 
-First row: `python -m scripts.run_eval data/eval/golden.jsonl --judge` on the 40-question golden set, with `RAG_MIN_SCORE=0.15`
-(report: `reports/eval_tfidf_anthropic_k5.md`). Read it together with the other numbers from that run: the **false
-abstention rate was 0.2** (7 of 35 answerable questions refused) and p50 latency was 1402 ms. Retrieval metrics cover
-the 35 answerable questions; the faithfulness judge is the same Claude model and scored the 28 answers that were not
-abstentions. This is a single run: Anthropic calls use the API's default temperature, so a re-run can differ slightly.
+| Configuration | Hit@k | Recall@k | MRR | Citation precision | Faithfulness | Correct abstention | False abstention | p95 latency |
+|---|---|---|---|---|---|---|---|---|
+| tfidf + claude, k=5, min 0.00 | 1.0 | 1.0 | 0.938 | 0.985 | 0.971 | 1.0 | 0.029 | 6085 ms |
+| tfidf + claude, k=5, min 0.05 | 1.0 | 1.0 | 0.938 | 0.985 | 0.971 | 1.0 | 0.029 | 3117 ms |
+| tfidf + claude, k=5, min 0.10 | 1.0 | 1.0 | 0.938 | 0.985 | 0.970 | 1.0 | 0.057 | 2645 ms |
+| tfidf + claude, k=5, min 0.15 (baseline) | 1.0 | 1.0 | 0.938 | 0.982 | 0.964 | 1.0 | 0.200 | 2395 ms |
+| **sentence + claude, k=5, min 0.30 (selected)** | 1.0 | 0.986 | 0.977 | 1.0 | 0.971 | 1.0 | **0.000** | 2879 ms |
+| sentence + claude, k=5, min 0.52 | 1.0 | 0.986 | 0.977 | 1.0 | 0.968 | 1.0 | 0.114 | 3553 ms |
+
+Every row is `python -m scripts.run_eval data/eval/golden.jsonl --judge` on the 40-question golden set, with the settings
+in the first column (PowerShell: `$env:RAG_MIN_SCORE = "0.05"`; for the sentence rows also `$env:RAG_EMBEDDER = "sentence"`
+and `$env:RAG_INDEX_DIR = "data/index/sentence"` after building that index). Reports are `reports/eval_<embedder>_<llm>_k<top_k>_min<score>.md`;
+the baseline predates that naming and is `reports/eval_tfidf_anthropic_k5.md`. Retrieval metrics cover the 35 answerable
+questions; the faithfulness judge is the same Claude model and scores the answers that were not abstentions. Each row is
+a single run, and Anthropic calls use the API's default temperature, so a re-run can differ slightly.
+
+**Result of the selection rule:** all six rows meet both constraints (correct abstention 1.0, faithfulness 0.964 to 0.971),
+so the lowest false abstention wins: **sentence + claude, k=5, min 0.30** (0.000). Its margin over tfidf at min 0.05 or 0.00
+(0.029, one question) is within what a re-run could change.
+
+**Trade-off.** The similarity threshold refuses questions before the model sees them. On the tfidf scale answerable
+questions score only 0.08 to 0.30, so min 0.15 refused 7 of 35 of them (false abstention 0.2), and lowering it to 0.10, 0.05
+and 0.00 cut that to 0.057, 0.029 and 0.029 (the one left at 0.00 and 0.05, a24, was refused by the model itself). Correct
+abstention stayed 1.0 in every row, even at min 0.00 where the threshold is off, because the model refused all 5 unanswerable
+questions on its own; on this set the threshold mostly saved model calls, not safety, and 5 unanswerable questions are too
+few to trust that more widely. With sentence embeddings the off-topic questions score 0.12 to 0.14 and the answerable ones
+0.46 to 0.75, so min 0.30 stops the off-topic ones without refusing any answerable one. The on-topic unanswerable questions
+score 0.51 to 0.57, inside the answerable range, so no threshold can separate them: min 0.52 refused 4 answerable questions
+(0.114) to stop just one of them (d02). Caveats: min 0.30 was chosen from this same 40-question set (the gap is defined by two
+off-topic questions), so its 0.000 is optimistic; and p95 latency is noisy (the min 0.00 figure comes from two API calls of about 8.6 s).
 
 ## Limitations and next steps
 - The golden set is small and written by one person; results are directional.
