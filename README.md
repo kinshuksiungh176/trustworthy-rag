@@ -56,7 +56,7 @@ Copy-Item .env.example .env                             # then open .env and set
 python scripts/fetch_docs.py data/urls.txt             # download the public pages into data/raw
 python -m scripts.build_index                           # chunk, embed, build the hybrid index
 python -m scripts.ask "What are common asthma triggers?"
-uvicorn api:app --reload                                # then POST http://localhost:8000/ask
+uvicorn api:app --reload                                # web UI at http://localhost:8000, API at POST /ask
 python -m pytest -q                                     # offline tests, no API key needed
 ```
 `.env` is loaded automatically at startup (via `python-dotenv`), so there is no step to export keys by hand.
@@ -67,6 +67,20 @@ If PowerShell refuses to run `Activate.ps1` ("running scripts is disabled"), all
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 No API key yet? Set `RAG_LLM=offline` in `.env` to run the whole pipeline with a deterministic stand-in model.
+
+## Web UI
+Start the server (`uvicorn api:app --reload`) and open <http://localhost:8000>. The page is plain HTML, CSS and
+vanilla JavaScript in `static/`, served by FastAPI, and it calls the same `POST /ask` endpoint as any other client.
+
+*Screenshot description (no image captured yet):* a single centred column. A title and one-line description sit at
+the top, a chat log fills the middle, and a labelled question box with an **Ask** button sits below it.
+Your question appears as a blue-tinted bubble on the right. An answer appears as a white card headed **Answer**,
+followed by a **Sources** list such as `[1] asthma.txt`, and a line with the confidence and latency. When the system
+abstains, the card changes to an amber box with a thick border and a **? I don't know** heading, a sentence saying it
+won't guess, and the abstain reason. Errors (for example the index is not built) show in a red box headed **! Error**.
+
+Accessibility: semantic landmarks, a visible label and focus ring, a skip link, a live region so screen readers
+announce new messages, and abstain/error states that use an icon and text as well as colour.
 
 ## Evaluation
 1. Read your documents and write **30 to 50 questions** in `data/eval/golden.jsonl`

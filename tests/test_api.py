@@ -29,6 +29,22 @@ def test_health():
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_home_page_is_served():
+    resp = TestClient(api.app).get("/")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/html")
+    assert "Trustworthy RAG" in resp.text
+    assert 'id="question"' in resp.text                       # the question box is on the page
+
+
+def test_page_assets_are_served():
+    client = TestClient(api.app)
+    css = client.get("/static/style.css")
+    js = client.get("/static/app.js")
+    assert css.status_code == 200 and "text/css" in css.headers["content-type"]
+    assert js.status_code == 200 and 'fetch("/ask"' in js.text   # the page calls the real endpoint
+
+
 def test_ask_returns_a_cited_answer(client):
     resp = client.post("/ask", json={"question": "What triggers asthma?"})
     assert resp.status_code == 200
